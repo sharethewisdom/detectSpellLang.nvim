@@ -1,0 +1,153 @@
+              DetectSpellLang: autodetect the spellcheck-language
+                                        *DetectSpellLang* *detectspelllang*
+
+===========================================================================
+
+0. Introduction ~
+                            *DetectSpellLang-intro* *detectspelllang-intro*
+
+This Neovim plug-in, written in Lua, autodetects the tongue (= |&spelllang|) of the text in a
+buffer (if it is spell checked, that is, |&spell| is set, and |&spelllang| has
+not been explicitly set, say by a |modeline|).
+If the buffer holds too little text for a reliable guess, say fewer than ten
+words, then the language is detected again as soon as it holds enough.
+
+It requires Neovim 0.10 or newer and uses either the spell checker aspell or hunspell (which are installed
+in many Linux distributions, in Mac OS, and both available for Microsoft
+Windows, where the path to its executable must be added to the %PATH%
+environment variable).
+
+===========================================================================
+
+1. Installation ~
+                *DetectSpellLang-installation* *detectspelllang-installation*
+
+In Microsoft Windows the path to the executable must
+
+- be either added to the %PATH% environment variable (say by Rapidee), or
+- set by g:detectspelllang_program, say >
+
+  vim.g.detectspelllang_program = 'C:\\Program Files (x86)\\Aspell\\bin\\aspell.exe'
+
+The Scoop package aspell or the Chocolatey package hunspell automatically add
+these to %PATH%.
+
+This plug-in only operates in buffers that are spell checked, that is,
+|&l:spell| is set. To ensure that certain file types, for example 'text',
+'markdown' and 'mail', are spell checked, add either the line
+>
+  vim.api.nvim_create_autocmd('FileType', {
+    pattern = { 'text', 'markdown', 'mail' },
+    command = 'setlocal spell',
+  })
+<
+or the line
+>
+  vim.opt_local.spell = true
+<
+to ~/.config/nvim/ftplugin/text.lua (respectively markdown.lua and mail.lua).
+
+===========================================================================
+2. Config ~
+                          *DetectSpellLang-config* *detectspelllang-config*
+
+                                                  *g:detectspelllang_langs*
+- The language is detected, depending on whether aspell respectively hunspell
+  is used, among those listed in g:detectspelllang_langs.aspell respectively
+  g:detectspelllang_langs.hunspell. By default these lists are autodetected
+  from the output of the commands aspell dicts respectively hunspell -D and
+  the languages of the current locale as well as English are tried first.
+  To override the autodetection, set the lists yourself, for example
+>
+  vim.g.detectspelllang_langs = {
+    aspell   = { 'en_US', 'de_DE', 'es', 'it' },
+    hunspell = { 'en_US', 'de_DE', 'es_ES', 'it_IT' },
+  }
+<
+  All options are global variables; set them in your init.lua, before the
+  plug-in is loaded.
+  The detected dictionary sets 'spelllang' to its language code of two or
+  three letters and its two-letter region, if any; for example, en_GB-ize
+  gives en_gb, ast_ES gives ast_es and sr_Latn_RS gives sr.
+
+                                                *g:detectspelllang_program*
+  The executable is autodetected (aspell is preferred); to override it, set
+  g:detectspelllang_program to 'aspell' or 'hunspell' (or its full path).
+>
+  vim.g.detectspelllang_program = 'hunspell'
+<
+
+                                                  *g:detectspelllang_lines*
+- The value of 'g:detectspelllang_lines' defines how many lines are tested for
+  spelling mistakes by aspell or hunspell to derive the suitable
+  spellcheck-language.
+  By default
+>
+  vim.g.detectspelllang_lines = 1000
+<
+                                              *g:detectspelllang_ftoptions*
+- The values in the dictionary 'g:detectspelllang_ftoptions' define filetype-
+  dependent options for aspell respectively hunspell (to specify the filter
+  mode, for example).
+  By default
+>
+  vim.g.detectspelllang_ftoptions = {
+    aspell = {
+      tex   = { '--mode=tex', '--dont-tex-check-comments' },
+      html  = { '--mode=html' },
+      nroff = { '--mode=nroff' },
+      perl  = { '--mode=perl' },
+      c     = { '--mode=ccpp' },
+      cpp   = { '--mode=ccpp' },
+      sgml  = { '--mode=sgml' },
+      xml   = { '--mode=sgml' },
+    },
+    hunspell = {
+      tex   = { '-t' },
+      html  = { '-H' },
+      nroff = { '-n' },
+      odt   = { '-O' },
+      xml   = { '-X' },
+    },
+  }
+<
+  Each list item is passed as one argument to the spell checker, without a
+  shell. If you set only one of the two entries, the other keeps its default.
+  Note that the official aspell binaries for Windows are outdated and do not
+  support all above file type options, for example, for 'tex'.
+
+                                              *g:detectspelllang_threshold*
+- The value of 'g:detectspelllang_threshold' defines the percentage of spelling
+  mistakes among all words below which a spellcheck-language is recognized as
+  correct. For example, if
+>
+  vim.g.detectspelllang_threshold = 20
+<
+  and g:detectspelllang_langs.aspell = [ 'en_US', 'de_DE' ] and if less than 20%
+  of all words in the buffer are spelling mistakes for 'en_US', then
+  'DetectSpellLang' does not verify if the percentage of spelling mistakes for
+  'de_DE' is below that for 'en_US'.
+
+                                                    *DetectSpellLangUpdate*
+- The autocommand event
+>
+  User DetectSpellLangUpdate
+<
+  provides by the buffer-local variables b:detectspelllang_old and
+  b:detectspelllang_new (vim.b.detectspelllang_old and
+  vim.b.detectspelllang_new in Lua) the previous and current value of
+  'spelllang', the spell-check language. This way, a user command, for
+  example for adding and removing abbreviations specific to a language, can
+  hook in.
+
+                                                    *detectspelllang-lua*
+- The Lua API
+>
+  require('detectspelllang').detect()
+  require('detectspelllang').apply()
+<
+  returns the 'spelllang' value detected for the current buffer, respectively
+  assigns it to the buffer.
+
+vim:tw=78:ts=2:sts=2:sw=2:ft=help:norl
+
